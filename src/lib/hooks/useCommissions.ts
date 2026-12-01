@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 import type { Commission } from "@/lib/types/database";
 
 /** All commissions, or a single collaborator's — RLS already scopes collaborator sessions to their own rows. */
@@ -12,10 +13,20 @@ export function useCommissions(collaboratorId?: string) {
 
   const refetch = useCallback(async () => {
     setLoading(true);
-    let query = supabase.from("commissions").select("*").order("commission_date", { ascending: true });
-    if (collaboratorId) query = query.eq("collaborator_id", collaboratorId);
-    const { data } = await query;
-    setCommissions((data as Commission[]) ?? []);
+    try {
+      const rows = await fetchAll<Commission>((from, to) => {
+        let query = supabase
+          .from("commissions")
+          .select("*")
+          .order("commission_date", { ascending: true })
+          .order("id");
+        if (collaboratorId) query = query.eq("collaborator_id", collaboratorId);
+        return query.range(from, to);
+      });
+      setCommissions(rows);
+    } catch {
+      setCommissions([]);
+    }
     setLoading(false);
   }, [supabase, collaboratorId]);
 

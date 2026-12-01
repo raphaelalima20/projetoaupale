@@ -94,7 +94,7 @@ export default function RelatoriosPagamentosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset, collaboratorFilter]);
 
-  function collaboratorFor(id: string) {
+  function collaboratorFor(id: string | null) {
     return collaborators.find((c) => c.id === id);
   }
 

@@ -174,7 +174,8 @@ export interface MegaEspecificacao {
 
 export interface Vale {
   id: string;
-  colaboradora_id: string;
+  /** null = colaboradora excluída (histórico preservado). */
+  colaboradora_id: string | null;
   valor: number;
   descricao: string | null;
   data: string;
@@ -232,7 +233,8 @@ export interface CashTransaction {
 
 export interface Commission {
   id: string;
-  collaborator_id: string;
+  /** null = colaboradora excluída (histórico preservado). */
+  collaborator_id: string | null;
   appointment_id: string | null;
   service_name: string;
   client_name: string;
@@ -248,7 +250,8 @@ export interface Commission {
 
 export interface CommissionPayment {
   id: string;
-  collaborator_id: string;
+  /** null = colaboradora excluída (histórico preservado). */
+  collaborator_id: string | null;
   collaborator_name: string;
   total_amount: number;
   payment_method: PaymentMethod;

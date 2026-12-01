@@ -549,6 +549,26 @@ await test("colaboradora e anon NÃO excluem transações de caixa", async () =>
   assert((await q(`select 1 from public.cash_transactions`)).length === before);
 });
 
+console.log("\nExcluir colaboradora preserva o histórico financeiro");
+await test("exclui quem tem comissões pagas, pagamentos e vale em aberto; registros ficam desvinculados", async () => {
+  const tables = ["commissions", "commission_payments", "vales", "appointments"];
+  const counts = async () => {
+    const result = [];
+    for (const t of tables) result.push((await q(`select 1 from public.${t}`)).length);
+    return result.join();
+  };
+  const before = await counts();
+  const ids = (await q(`select id from public.commission_payments where collaborator_id='${COLLAB2}'`)).map((r) => r.id);
+  assert(ids.length > 0, "pré-condição: pagamento");
+  assert((await q(`select 1 from public.vales where colaboradora_id='${COLLAB2}' and commission_payment_id is null`)).length > 0, "pré-condição: vale em aberto");
+  await q(`delete from auth.users where id='${COLLAB2}'`);
+  assert((await q(`select 1 from public.profiles where id='${COLLAB2}'`)).length === 0, "perfil deveria sumir");
+  const after = await counts();
+  assert(before === after, `antes ${before} depois ${after}`);
+  const rows = await q(`select collaborator_id, collaborator_name from public.commission_payments where id = any($1::uuid[])`, [ids]);
+  assert(rows.every((r) => r.collaborator_id === null && r.collaborator_name === "Bia"), JSON.stringify(rows));
+});
+
 console.log(`\n${passed} testes passaram, ${failures.length} falharam.`);
 if (failures.length) {
   console.log("Falhas:\n - " + failures.join("\n - "));

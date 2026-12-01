@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { Gem } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
 import Skeleton from "@/components/ui/Skeleton";
 import CommissionCard from "@/components/commissions/CommissionCard";
+import CommissionSummaryCard from "@/components/commissions/CommissionSummaryCard";
 import CommissionPaymentModal from "@/components/commissions/CommissionPaymentModal";
 import ValeDeductModal from "@/components/commissions/ValeDeductModal";
 import WeekRangeNavigator from "@/components/commissions/WeekRangeNavigator";
 import { useCommissions } from "@/lib/hooks/useCommissions";
+import { useCommissionSummary } from "@/lib/hooks/useCommissionSummary";
 import { useCollaborators } from "@/lib/hooks/useCollaborators";
 import { useVales } from "@/lib/hooks/useVales";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +28,12 @@ export default function ComissoesPage() {
   const { collaborators, loading: loadingCollaborators } = useCollaborators();
   const { commissions, loading: loadingCommissions, refetch } = useCommissions();
   const { vales, refetch: refetchVales } = useVales();
+  const {
+    rows: summaryRows,
+    loading: loadingSummary,
+    error: summaryError,
+    refetch: refetchSummary,
+  } = useCommissionSummary();
   const [filterMode, setFilterMode] = useState<FilterMode>("pending");
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
   const [payingCollaborator, setPayingCollaborator] = useState<Profile | null>(null);
@@ -53,7 +62,8 @@ export default function ComissoesPage() {
     };
   }, [commissions, supabase]);
 
-  const loading = loadingCollaborators || loadingCommissions;
+  const loading =
+    filterMode === "pending" ? loadingCollaborators || loadingCommissions : loadingSummary;
   const byCollaborator = groupByCollaborator(commissions);
 
   function handleChangeWeek(direction: -1 | 1) {
@@ -71,21 +81,33 @@ export default function ComissoesPage() {
   function handlePaid() {
     refetch();
     refetchVales();
+    refetchSummary();
   }
 
   return (
     <div className="animate-fadeIn">
       <PageHeader
         title="Comissões"
-        subtitle="Acompanhe as comissões pendentes de cada colaboradora"
-        actions={<WeekRangeNavigator weekStart={weekStart} onChangeWeek={handleChangeWeek} />}
+        subtitle={
+          filterMode === "pending"
+            ? "Acompanhe as comissões pendentes de cada colaboradora"
+            : "Resumo total por colaboradora, de todo o período"
+        }
+        actions={
+          filterMode === "pending" ? (
+            <WeekRangeNavigator weekStart={weekStart} onChangeWeek={handleChangeWeek} />
+          ) : undefined
+        }
       />
 
       <div className="mb-6 flex gap-2">
         {(["pending", "all"] as FilterMode[]).map((mode) => (
           <button
             key={mode}
-            onClick={() => setFilterMode(mode)}
+            onClick={() => {
+              setFilterMode(mode);
+              if (mode === "all") refetchSummary();
+            }}
             className={cn(
               "rounded-badge border px-3.5 py-1.5 text-xs font-medium transition duration-200",
               filterMode === mode
@@ -103,6 +125,26 @@ export default function ComissoesPage() {
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-56 w-full" />
         </div>
+      ) : filterMode === "all" ? (
+        summaryError ? (
+          <Card className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-danger">{summaryError}</p>
+            <Button variant="secondary" onClick={() => refetchSummary()}>
+              Tentar novamente
+            </Button>
+          </Card>
+        ) : summaryRows.length === 0 ? (
+          <Card className="flex flex-col items-center gap-3 py-16 text-center">
+            <Gem size={28} className="text-textDim" strokeWidth={1.5} />
+            <p className="text-sm text-textDim">Nenhuma colaboradora cadastrada</p>
+          </Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {summaryRows.map((row) => (
+              <CommissionSummaryCard key={row.profile.id} row={row} />
+            ))}
+          </div>
+        )
       ) : collaborators.length === 0 ? (
         <Card className="flex flex-col items-center gap-3 py-16 text-center">
           <Gem size={28} className="text-textDim" strokeWidth={1.5} />
@@ -113,12 +155,11 @@ export default function ComissoesPage() {
           {collaborators.map((collaborator) => {
             const all = byCollaborator.get(collaborator.id) ?? [];
             const pending = all.filter((c) => !c.is_paid);
-            const display = filterMode === "pending" ? pending : all;
             return (
               <CommissionCard
                 key={collaborator.id}
                 collaborator={collaborator}
-                displayCommissions={display}
+                displayCommissions={pending}
                 pendingCommissions={pending}
                 outstandingVales={outstandingValesFor(collaborator.id)}
                 weekStart={weekStart}
@@ -146,7 +187,10 @@ export default function ComissoesPage() {
         <ValeDeductModal
           open={!!deductingValeFor}
           onClose={() => setDeductingValeFor(null)}
-          onSaved={refetchVales}
+          onSaved={() => {
+            refetchVales();
+            refetchSummary();
+          }}
           collaborator={deductingValeFor}
         />
       )}

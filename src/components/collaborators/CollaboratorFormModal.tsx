@@ -82,6 +82,7 @@ export default function CollaboratorFormModal({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [valeWarning, setValeWarning] = useState("");
 
   const isSelf = !!collaborator && collaborator.id === currentProfile?.id;
 
@@ -93,6 +94,7 @@ export default function CollaboratorFormModal({
     setConfirmingDelete(false);
     setDeleting(false);
     setDeleteError("");
+    setValeWarning("");
     if (collaborator) {
       setFullName(collaborator.full_name);
       setEmail(collaborator.email ?? "");
@@ -267,9 +269,14 @@ export default function CollaboratorFormModal({
     if (!collaborator) return;
     setDeleting(true);
     setDeleteError("");
-    const res = await fetch(`/api/collaborators/${collaborator.id}`, { method: "DELETE" });
+    const query = valeWarning ? "?confirmarVales=1" : "";
+    const res = await fetch(`/api/collaborators/${collaborator.id}${query}`, { method: "DELETE" });
     const body = await res.json().catch(() => ({}));
     setDeleting(false);
+    if (body.requiresConfirmation) {
+      setValeWarning(body.warning);
+      return;
+    }
     if (!res.ok) {
       setDeleteError(body.error ?? "Não foi possível excluir a colaboradora.");
       return;
@@ -534,12 +541,16 @@ export default function CollaboratorFormModal({
                 <p className="text-sm text-danger">
                   Tem certeza que deseja excluir esta colaboradora? Esta ação não pode ser desfeita.
                 </p>
+                {valeWarning && <p className="text-xs text-text">{valeWarning}</p>}
                 {deleteError && <p className="text-xs text-danger">{deleteError}</p>}
                 <div className="flex gap-2">
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setConfirmingDelete(false)}
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                      setValeWarning("");
+                    }}
                     disabled={deleting}
                     className="flex-1"
                   >
@@ -552,7 +563,7 @@ export default function CollaboratorFormModal({
                     loading={deleting}
                     className="flex-1"
                   >
-                    Confirmar exclusão
+                    {valeWarning ? "Excluir mesmo assim" : "Confirmar exclusão"}
                   </Button>
                 </div>
               </div>
@@ -562,6 +573,7 @@ export default function CollaboratorFormModal({
                 variant="danger"
                 onClick={() => {
                   setDeleteError("");
+                  setValeWarning("");
                   setConfirmingDelete(true);
                 }}
                 disabled={loading}

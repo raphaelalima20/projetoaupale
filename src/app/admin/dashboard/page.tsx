@@ -131,7 +131,11 @@ export default function DashboardPage() {
           .gte("appointment_date", weekStartISO)
           .lte("appointment_date", toISODate(saturday))
           .eq("status", "concluido"),
-        supabase.from("commissions").select("collaborator_id, commission_value").eq("is_paid", false),
+        supabase
+          .from("commissions")
+          .select("collaborator_id, commission_value")
+          .eq("is_paid", false)
+          .gt("commission_value", 0),
         supabase
           .from("product_sales")
           .select("quantity")
